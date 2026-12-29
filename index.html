@@ -485,9 +485,9 @@
     const snapRow = document.getElementById("snapRow");
     const customRow = document.getElementById("customRow");
 
-    let deviceMode = "mobile"; // 기본 모바일(옆 거치): 옆으로 돌림=공부, 폰 정면=제외
-    let calibratedYaw = null;
-    let lastYaw = 0; // desktop | mobile
+    let deviceMode = "mobile"; // 공통: 기본값=아래(책)/옆=공부, 정면(화면)=경고. '이 방향이 공부'로 yaw+pitch 저장
+    let calibratedPose = null; // { yaw, pitch }
+    let lastPose = { yaw: 0, pitch: 0 }; // desktop | mobile
     let timerMode = "50_10";
     let running = false;
     let manualPaused = false;
@@ -646,7 +646,16 @@
       const rightCheek = landmarks[454];
       const center = (leftCheek.x + rightCheek.x) / 2;
       const width = Math.max(0.01, rightCheek.x - leftCheek.x);
-      return (nose.x - center) / width; // 0 = 정면, +-0.25 이상 = 옆으로 많이 돌림
+      return (nose.x - center) / width; // 0 = 정면, +-0.22 이상 = 옆
+    }
+
+    function estimatePitch(landmarks) {
+      const nose = landmarks[1];
+      const forehead = landmarks[10];
+      const chin = landmarks[152];
+      const faceH = Math.max(0.01, chin.y - forehead.y);
+      // 0.5 근처 = 정면, 값이 클수록(코가 아래로 내려감) 고개를 아래(책상)로 숙임
+      return (nose.y - (forehead.y + chin.y) / 2) / faceH;
     }
 
     let lastDetectTs = 0;
@@ -666,40 +675,35 @@
             mFace.textContent = "착석 확인";
             mFace.className = "val ok";
             const yaw = estimateYaw(lm);
-            lastYaw = yaw;
-            if (deviceMode === "mobile") {
-              // 모바일(옆 거치): 정면(폰) 쳐다보면 딴짓 제외, 옆으로 돌림(책/노트)은 순공!
-              const lookingAtPhone = Math.abs(yaw) <= 0.22;
-              const matchesStudyPose = calibratedYaw !== null && Math.abs(yaw - calibratedYaw) <= 0.22;
-              if (matchesStudyPose && !lookingAtPhone) {
+            const pitch = estimatePitch(lm);
+            lastPose = { yaw, pitch };
+            const lookingFrontScreen = Math.abs(yaw) <= 0.22 && pitch <= 0.14;
+            const lookingDownOrSide = Math.abs(yaw) > 0.22 || pitch > 0.14;
+
+            if (calibratedPose !== null) {
+              const dYaw = Math.abs(yaw - calibratedPose.yaw);
+              const dPitch = Math.abs(pitch - calibratedPose.pitch);
+              if (dYaw <= 0.22 && dPitch <= 0.16) {
                 mPose.textContent = "저장된 공부 방향 ✅";
                 mPose.className = "val ok";
-              } else if (lookingAtPhone) {
-                mPose.textContent = "폰 정면 쳐다봄 ⚠️";
+              } else if (lookingFrontScreen) {
+                mPose.textContent = (deviceMode === "mobile" ? "폰 정면 봄 ⚠️" : "PC 정면 봄 ⚠️");
                 mPose.className = "val warn";
-                issue = "폰 정면 쳐다봄";
+                issue = deviceMode === "mobile" ? "폰 정면 쳐다봄" : "PC 정면 쳐다봄";
               } else {
-                mPose.textContent = "옆 방향 (공부 중) ✅";
-                mPose.className = "val ok";
+                mPose.textContent = "공부 방향 벗어남";
+                mPose.className = "val warn";
+                issue = "공부 방향 벗어남";
               }
             } else {
-              // PC 웹캠 모드: 정면=공부, 옆으로 많이 돌림=딴짓
-              if (calibratedYaw !== null) {
-                if (Math.abs(yaw - calibratedYaw) <= 0.26) {
-                  mPose.textContent = "저장된 공부 방향 ✅";
-                  mPose.className = "val ok";
-                } else {
-                  mPose.textContent = "공부 방향 벗어남";
-                  mPose.className = "val warn";
-                  issue = "공부 방향 벗어남";
-                }
-              } else if (Math.abs(yaw) > 0.28) {
-                mPose.textContent = "고개 옆으로 돌림";
-                mPose.className = "val warn";
-                issue = "고개 옆으로 돌림";
-              } else {
-                mPose.textContent = "정면/책상 방향";
+              // 기본값 (PC/모바일 공통): 아래(책상)·옆 = 순공, 기기 정면 = 딴짓 의심
+              if (lookingDownOrSide) {
+                mPose.textContent = pitch > 0.14 ? "아래(책) 보는 중 ✅" : "옆 방향(책) ✅";
                 mPose.className = "val ok";
+              } else {
+                mPose.textContent = (deviceMode === "mobile" ? "폰 정면 봄 ⚠️" : "PC 정면 봄 ⚠️");
+                mPose.className = "val warn";
+                issue = deviceMode === "mobile" ? "폰 정면 쳐다봄" : "PC 정면 쳐다봄";
               }
             }
           } else {
@@ -823,8 +827,8 @@
 
     calibrateBtn.addEventListener("click", () => {
       if (!running || !aiReady) return;
-      calibratedYaw = lastYaw;
-      addLog(`현재 고개 방향(yaw=${lastYaw.toFixed(2)})을 '공부 방향'으로 저장했어요!`);
+      calibratedPose = { ...lastPose };
+      addLog(`현재 방향(좌우 ${lastPose.yaw.toFixed(2)} · 상하 ${lastPose.pitch.toFixed(2)})을 '공부 방향'으로 저장했어요!`);
     });
 
     pauseBtn.addEventListener("click", () => {
