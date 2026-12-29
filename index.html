@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>공부하면용돈줌 · 순공 판정 테스트 데모</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #191f28;
+      --muted: #6b7684;
+      --line: #e5e8eb;
+      --blue: #3182f6;
+      --blue-soft: #e8f3ff;
+      --green: #03b26c;
+      --green-soft: #e6f9f1;
+      --amber: #f59f00;
+      --amber-soft: #fff4e0;
+      --red: #f04452;
+      --red-soft: #ffecee;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      padding: 16px 16px 40px;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .pill-group {
+      display: inline-flex;
+      background: #e9ecef;
+      border-radius: 12px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .pill-group button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .pill-group button.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: grid;
+      gap: 12px;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #101419;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    video, canvas.overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    canvas.overlay { pointer-events: none; }
+    .stage-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(25,31,40,0.78);
+      color: #fff;
+      backdrop-filter: blur(6px);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #8b95a1;
+    }
+    .status-chip.focus .dot { background: #19e08d; }
+    .status-chip.warn .dot { background: #ffb020; }
+    .status-chip.paused .dot { background: #ff5b69; }
+    .stage-empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: rgba(255,255,255,0.82);
+      padding: 20px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .timers {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    @media (max-width: 520px) {
+      .timers { grid-template-columns: repeat(3, 1fr); }
+    }
+    .timer-opt {
+      border: 1px solid var(--line);
+      background: #f9fafb;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .timer-opt.active {
+      background: var(--blue-soft);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    .clock-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #f9fafb;
+      border-radius: 12px;
+    }
+    .clock {
+      font-size: 32px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .reward {
+      text-align: right;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .reward strong {
+      display: block;
+      font-size: 17px;
+      color: var(--blue);
+      font-variant-numeric: tabular-nums;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+    button.btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.05s ease;
+    }
+    button.btn:active { transform: scale(0.98); }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--blue); color: #fff; }
+    .btn-amber { background: var(--amber-soft); color: #b76e00; }
+    .btn-ghost { background: #eef1f4; color: var(--ink); }
+    .btn-danger { background: var(--red-soft); color: var(--red); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: grid;
+      gap: 4px;
+    }
+    .metric .label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .metric .val { font-size: 15px; font-weight: 700; }
+    .val.ok { color: var(--green); }
+    .val.warn { color: #d97706; }
+    .val.bad { color: var(--red); }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 0;
+    }
+    .progress-wrap {
+      display: none;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .progress-wrap.show { display: grid; }
+    .bar {
+      height: 6px;
+      background: #e9ecef;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > div {
+      height: 100%;
+      width: 35%;
+      background: var(--blue);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+    .snap-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .snap-box {
+      aspect-ratio: 4 / 3;
+      border-radius: 10px;
+      background: #f1f3f5;
+      border: 1px dashed #ced4da;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      position: relative;
+    }
+    .snap-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .snap-meta {
+      position: absolute;
+      bottom: 4px;
+      left: 4px;
+      right: 4px;
+      background: rgba(0,0,0,0.62);
+      color: #fff;
+      font-size: 10px;
+      padding: 2px 5px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .log {
+      max-height: 160px;
+      overflow-y: auto;
+      background: #f9fafb;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      display: grid;
+      gap: 3px;
+    }
+    .log-item { color: var(--ink); }
+    .log-item span { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+    .custom-row {
+      display: none;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+      background: #f9fafb;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+    .custom-row.show { display: grid; }
+    .custom-row input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>순공 판정 테스트 데모</h1>
+        <p class="sub">브라우저 안에서만 처리돼요 · 영상은 서버로 전송되지 않아요</p>
+      </div>
+      <div class="pill-group" role="tablist" aria-label="기기 모드">
+        <button id="modeDesktop" class="active" type="button">PC 웹캠 모드</button>
+        <button id="modeMobile" type="button">모바일(폰) 모드</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="stage">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay" class="overlay"></canvas>
+          <div class="stage-empty" id="stageEmpty">
+            <div>
+              <strong>카메라 시작 전</strong><br />
+              아래 <b>테스트 시작</b>을 누르면<br />
+              얼굴 · 고개 방향 · 휴대폰 · 앱 이탈을 실시간 판정해요.
+            </div>
+          </div>
+          <div class="stage-badge">
+            <div class="status-chip" id="statusChip"><span class="dot"></span><span id="statusText">대기 중</span></div>
+            <div class="status-chip" id="deviceChip">PC 웹캠</div>
+          </div>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap">
+          <div id="progressLabel">AI 준비 중…</div>
+          <div class="bar"><div id="progressBar"></div></div>
+        </div>
+
+        <div class="timers">
+          <button class="timer-opt" data-mode="25_5" type="button">25 / 5</button>
+          <button class="timer-opt active" data-mode="50_10" type="button">50 / 10</button>
+          <button class="timer-opt" data-mode="90_20" type="button">90 / 20</button>
+          <button class="timer-opt" data-mode="custom" type="button">직접 설정</button>
+          <button class="timer-opt" data-mode="free" type="button">자유 공부</button>
+        </div>
+
+        <div class="custom-row" id="customRow">
+          <label>공부(분) <input id="customFocus" type="number" min="5" max="180" value="40" /></label>
+          <label>휴식(분) <input id="customBreak" type="number" min="1" max="30" value="10" /></label>
+          <span style="color: var(--muted);">반복</span>
+        </div>
+
+        <div class="clock-row">
+          <div>
+            <div style="font-size:11px; color:var(--muted); font-weight:600;" id="phaseLabel">순공 시간 (1시간 = 3,000원)</div>
+            <div class="clock" id="clockDisplay">00:00</div>
+          </div>
+          <div class="reward">
+            예상 적립 (포인트)
+            <strong id="rewardDisplay">0원</strong>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="startBtn" class="btn btn-primary" type="button">테스트 시작</button>
+          <button id="pauseBtn" class="btn btn-amber" type="button" disabled>잠깐 쉬기</button>
+          <button id="stopBtn" class="btn btn-ghost" type="button" disabled>종료</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="section-title">실시간 판정 신호</p>
+        <div class="metrics">
+          <div class="metric">
+            <div class="label">얼굴 / 자리</div>
+            <div class="val" id="mFace">대기</div>
+          </div>
+          <div class="metric">
+            <div class="label">고개 방향</div>
+            <div class="val" id="mPose">대기</div>
+          </div>
+          <div class="metric">
+            <div class="label">휴대폰 감지 (PC)</div>
+            <div class="val" id="mPhone">대기</div>
+          </div>
+          <div class="metric">
+            <div class="label">앱 이탈 / 폰 들림</div>
+            <div class="val" id="mDistract">0회</div>
+          </div>
+        </div>
+
+        <p class="section-title">
+          <span>저화질 스냅샷 예시 (320px · WebP)</span>
+          <button id="snapBtn" class="btn btn-ghost" style="padding:5px 9px; font-size:11px; border-radius:8px;" type="button" disabled>지금 1장 테스트</button>
+        </p>
+        <div class="snap-row" id="snapRow">
+          <div class="snap-box">대기 1</div>
+          <div class="snap-box">대기 2</div>
+          <div class="snap-box">대기 3</div>
+        </div>
+
+        <p class="section-title">감지 로그</p>
+        <div class="log" id="logBox">
+          <div class="log-item"><span>준비</span>PC/폰 브라우저에서 직접 열면 카메라와 MediaPipe AI가 동작합니다.</div>
+        </div>
+
+        <div class="note">
+          <b>테스트 팁</b><br />
+          • <b>자리 비움</b>: 카메라 밖으로 나가 4초 이상 있으면 자동 일시정지됩니다.<br />
+          • <b>휴대폰 감지</b> (PC 모드): 카메라 앞에 스마트폰을 들어 보세요.<br />
+          • <b>폰 이탈/들림</b> (모바일 모드): 다른 탭·앱으로 나가면 즉시 제외, 폰을 2초 이상 흔들거나 들면 일시정지됩니다.<br />
+          • 데모에서는 체험 속도를 위해 오탐 유예 시간을 짧게(4초) 잡았습니다. 실제 앱에선 10~15초 권장!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("overlay");
+    const ctx = overlay.getContext("2d");
+    const stageEmpty = document.getElementById("stageEmpty");
+    const statusChip = document.getElementById("statusChip");
+    const statusText = document.getElementById("statusText");
+    const deviceChip = document.getElementById("deviceChip");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressBar = document.getElementById("progressBar");
+    const clockDisplay = document.getElementById("clockDisplay");
+    const rewardDisplay = document.getElementById("rewardDisplay");
+    const startBtn = document.getElementById("startBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const snapBtn = document.getElementById("snapBtn");
+    const mFace = document.getElementById("mFace");
+    const mPose = document.getElementById("mPose");
+    const mPhone = document.getElementById("mPhone");
+    const mDistract = document.getElementById("mDistract");
+    const logBox = document.getElementById("logBox");
+    const snapRow = document.getElementById("snapRow");
+    const customRow = document.getElementById("customRow");
+
+    let deviceMode = "desktop"; // desktop | mobile
+    let timerMode = "50_10";
+    let running = false;
+    let manualPaused = false;
+    let autoPausedReason = null;
+    let activeSeconds = 0;
+    let distractCount = 0;
+    let tickHandle = null;
+    let aiLoopHandle = null;
+    let stream = null;
+    let faceLandmarker = null;
+    let objectDetector = null;
+    let aiReady = false;
+    let badSince = null;
+    let phoneMotionSince = null;
+    let snapIdx = 0;
+
+    function addLog(msg) {
+      const now = new Date();
+      const ts = now.toTimeString().slice(0, 8);
+      const div = document.createElement("div");
+      div.className = "log-item";
+      div.innerHTML = `<span>${ts}</span>${msg}`;
+      logBox.prepend(div);
+      while (logBox.children.length > 30) logBox.lastChild.remove();
+    }
+
+    function setChip(state, text) {
+      statusChip.className = "status-chip " + state;
+      statusText.textContent = text;
+    }
+
+    function fmt(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function updateClockUI() {
+      clockDisplay.textContent = fmt(activeSeconds);
+      const won = Math.floor((activeSeconds / 3600) * 3000);
+      rewardDisplay.textContent = `${won.toLocaleString("ko-KR")}원`;
+    }
+
+    document.getElementById("modeDesktop").addEventListener("click", () => {
+      deviceMode = "desktop";
+      document.getElementById("modeDesktop").classList.add("active");
+      document.getElementById("modeMobile").classList.remove("active");
+      deviceChip.textContent = "PC 웹캠";
+      addLog("PC 웹캠 모드로 전환 (얼굴·시선·휴대폰 감지)");
+    });
+    document.getElementById("modeMobile").addEventListener("click", () => {
+      deviceMode = "mobile";
+      document.getElementById("modeMobile").classList.add("active");
+      document.getElementById("modeDesktop").classList.remove("active");
+      deviceChip.textContent = "모바일(폰)";
+      addLog("모바일 모드로 전환 (다른 앱 이탈·폰 집어 들기 감지)");
+    });
+
+    document.querySelectorAll(".timer-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".timer-opt").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        timerMode = btn.dataset.mode;
+        customRow.classList.toggle("show", timerMode === "custom");
+        addLog(`타이머 모드 선택: ${btn.textContent}`);
+      });
+    });
+
+    async function loadMediaPipe() {
+      if (aiReady) return true;
+      progressWrap.classList.add("show");
+      progressLabel.textContent = "AI 모델 파일 받는 중…";
+      progressBar.style.width = "35%";
+      try {
+        const vision = await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+        const { FilesetResolver, FaceLandmarker, ObjectDetector } = vision;
+        progressLabel.textContent = "WASM 런타임 초기화 중…";
+        progressBar.style.width = "60%";
+        const fileset = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+        progressLabel.textContent = "얼굴·자세 감지기 로딩 중…";
+        progressBar.style.width = "80%";
+        faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+          },
+          runningMode: "VIDEO",
+          numFaces: 1
+        });
+        progressLabel.textContent = "휴대폰 물체 감지기 로딩 중…";
+        progressBar.style.width = "92%";
+        objectDetector = await ObjectDetector.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite"
+          },
+          runningMode: "VIDEO",
+          scoreThreshold: 0.45,
+          categoryAllowlist: ["cell phone"]
+        });
+        progressBar.style.width = "100%";
+        progressLabel.textContent = "AI 준비 완료";
+        setTimeout(() => progressWrap.classList.remove("show"), 900);
+        aiReady = true;
+        addLog("MediaPipe 얼굴·고개·휴대폰 감지기 로드 완료");
+        return true;
+      } catch (err) {
+        progressLabel.textContent = "AI 로딩 실패 → 이탈 감지·스냅샷 수동 폴백 모드로 계속";
+        addLog("AI 모델 로드 실패 (오프라인/보안 제한). 이탈·스냅샷 폴백으로 진행합니다.");
+        return false;
+      }
+    }
+
+    function takeLowResSnapshot() {
+      if (!video.videoWidth) return;
+      const targetW = 320;
+      const targetH = Math.round((video.videoHeight / video.videoWidth) * targetW);
+      const c = document.createElement("canvas");
+      c.width = targetW;
+      c.height = targetH;
+      const g = c.getContext("2d");
+      g.translate(targetW, 0);
+      g.scale(-1, 1);
+      g.drawImage(video, 0, 0, targetW, targetH);
+      const dataUrl = c.toDataURL("image/webp", 0.35);
+      const approxKB = Math.round((dataUrl.length * 0.75) / 1024);
+      const slot = snapRow.children[snapIdx % 3];
+      slot.innerHTML = `<img src="${dataUrl}" alt="저화질 스냅샷" /><div class="snap-meta">${targetW}×${targetH} · 약 ${approxKB}KB</div>`;
+      snapIdx++;
+      addLog(`저화질 스냅샷 촬영 (${targetW}×${targetH}, 약 ${approxKB}KB)`);
+    }
+
+    function setAutoPause(reason, label) {
+      if (autoPausedReason === reason) return;
+      if (!autoPausedReason) distractCount++;
+      autoPausedReason = reason;
+      mDistract.textContent = `${distractCount}회`;
+      mDistract.className = "val bad";
+      setChip("paused", label);
+      addLog(`순공 자동 제외: ${label}`);
+    }
+
+    function clearAutoPause() {
+      if (!autoPausedReason) return;
+      autoPausedReason = null;
+      badSince = null;
+      if (!manualPaused && running) {
+        setChip("focus", "순공 중");
+        addLog("자세/화면 복귀 → 순공 자동 재개");
+      }
+    }
+
+    function estimateYaw(landmarks) {
+      const nose = landmarks[1];
+      const leftCheek = landmarks[234];
+      const rightCheek = landmarks[454];
+      const center = (leftCheek.x + rightCheek.x) / 2;
+      const width = Math.max(0.01, rightCheek.x - leftCheek.x);
+      return (nose.x - center) / width; // 0 = 정면, +-0.25 이상 = 옆으로 많이 돌림
+    }
+
+    let lastDetectTs = 0;
+    function detectLoop(now) {
+      if (!running) return;
+      if (video.readyState >= 2 && now - lastDetectTs > 250) {
+        lastDetectTs = now;
+        overlay.width = video.videoWidth;
+        overlay.height = video.videoHeight;
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+        let issue = null;
+        if (aiReady && faceLandmarker && !manualPaused) {
+          const res = faceLandmarker.detectForVideo(video, now);
+          if (res.faceLandmarks && res.faceLandmarks.length > 0) {
+            const lm = res.faceLandmarks[0];
+            mFace.textContent = "착석 확인";
+            mFace.className = "val ok";
+            const yaw = estimateYaw(lm);
+            if (Math.abs(yaw) > 0.28) {
+              mPose.textContent = "고개 옆으로 돌림";
+              mPose.className = "val warn";
+              issue = "고개 옆으로 돌림";
+            } else {
+              mPose.textContent = "정면/책상 방향";
+              mPose.className = "val ok";
+            }
+          } else {
+            mFace.textContent = "자리 비움";
+            mFace.className = "val bad";
+            mPose.textContent = "-";
+            mPose.className = "val";
+            issue = "자리 비움 (얼굴 미감지)";
+          }
+
+          if (deviceMode === "desktop" && objectDetector) {
+            const det = objectDetector.detectForVideo(video, now);
+            const phones = (det.detections || []).filter((d) =>
+              d.categories.some((c) => c.categoryName === "cell phone")
+            );
+            if (phones.length > 0) {
+              mPhone.textContent = "휴대폰 감지됨!";
+              mPhone.className = "val bad";
+              issue = "휴대폰 사용 의심";
+              ctx.strokeStyle = "#ff4d5a";
+              ctx.lineWidth = 4;
+              for (const p of phones) {
+                const b = p.boundingBox;
+                ctx.strokeRect(b.originX, b.originY, b.width, b.height);
+              }
+            } else {
+              mPhone.textContent = "없음";
+              mPhone.className = "val ok";
+            }
+          } else if (deviceMode === "mobile") {
+            mPhone.textContent = "모바일 모드(비활성)";
+            mPhone.className = "val";
+          }
+
+          if (issue) {
+            if (!badSince) badSince = now;
+            const elapsed = (now - badSince) / 1000;
+            if (elapsed >= 4) {
+              setAutoPause("ai", issue);
+            } else {
+              setChip("warn", `${issue} (${Math.ceil(4 - elapsed)}초 후 제외)`);
+            }
+          } else if (autoPausedReason === "ai") {
+            clearAutoPause();
+          } else {
+            badSince = null;
+            if (autoPausedReason === null && !manualPaused) setChip("focus", "순공 중");
+          }
+        }
+      }
+      aiLoopHandle = requestAnimationFrame(detectLoop);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!running || manualPaused) return;
+      if (document.visibilityState === "hidden") {
+        setAutoPause("bg", "다른 앱/화면 이탈");
+      } else if (autoPausedReason === "bg") {
+        clearAutoPause();
+      }
+    });
+
+    function onDeviceMotion(ev) {
+      if (!running || manualPaused || deviceMode !== "mobile") return;
+      const a = ev.accelerationIncludingGravity;
+      if (!a) return;
+      const mag = Math.sqrt((a.x || 0) ** 2 + (a.y || 0) ** 2 + (a.z || 0) ** 2);
+      const moving = Math.abs(mag - 9.8) > 1.8;
+      const now = performance.now();
+      if (moving) {
+        if (!phoneMotionSince) phoneMotionSince = now;
+        if (now - phoneMotionSince >= 2000) {
+          setAutoPause("pickup", "폰 집어 들기 감지");
+        }
+      } else {
+        phoneMotionSince = null;
+        if (autoPausedReason === "pickup") clearAutoPause();
+      }
+    }
+
+    startBtn.addEventListener("click", async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        stageEmpty.style.display = "none";
+      } catch (e) {
+        addLog("카메라 권한이 거부되었거나 장치가 없습니다. HTTPS/브라우저 권한을 확인하세요.");
+        return;
+      }
+
+      if (deviceMode === "mobile" && typeof DeviceMotionEvent !== "undefined") {
+        if (typeof DeviceMotionEvent.requestPermission === "function") {
+          try { await DeviceMotionEvent.requestPermission(); } catch {}
+        }
+        window.addEventListener("devicemotion", onDeviceMotion);
+      }
+
+      running = true;
+      manualPaused = false;
+      autoPausedReason = null;
+      startBtn.disabled = true;
+      pauseBtn.disabled = false;
+      stopBtn.disabled = false;
+      snapBtn.disabled = false;
+      setChip("focus", "순공 중");
+      addLog("테스트 시작!");
+
+      await loadMediaPipe();
+      tickHandle = setInterval(() => {
+        if (running && !manualPaused && !autoPausedReason) {
+          activeSeconds++;
+          updateClockUI();
+        }
+      }, 1000);
+      aiLoopHandle = requestAnimationFrame(detectLoop);
+    });
+
+    pauseBtn.addEventListener("click", () => {
+      if (!running) return;
+      manualPaused = !manualPaused;
+      if (manualPaused) {
+        pauseBtn.textContent = "다시 공부";
+        setChip("paused", "잠깐 쉬는 중 (최대 10분)");
+        addLog("수동 일시정지 (적립·감지 정지)");
+      } else {
+        pauseBtn.textContent = "잠깐 쉬기";
+        badSince = null;
+        autoPausedReason = null;
+        setChip("focus", "순공 중");
+        addLog("공부 재개");
+      }
+    });
+
+    stopBtn.addEventListener("click", () => {
+      running = false;
+      clearInterval(tickHandle);
+      cancelAnimationFrame(aiLoopHandle);
+      window.removeEventListener("devicemotion", onDeviceMotion);
+      if (stream) {
+        stream.getTracks().forEach((t) => t.stop());
+        stream = null;
+      }
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      stageEmpty.style.display = "grid";
+      startBtn.disabled = false;
+      pauseBtn.disabled = true;
+      pauseBtn.textContent = "잠깐 쉬기";
+      stopBtn.disabled = true;
+      snapBtn.disabled = true;
+      setChip("", "종료됨");
+      addLog(`테스트 종료 · 순공 ${fmt(activeSeconds)} / 이탈 ${distractCount}회`);
+    });
+
+    snapBtn.addEventListener("click", takeLowResSnapshot);
+  </script>
+</body>
+</html>
