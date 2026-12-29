@@ -351,8 +351,8 @@
         <p class="sub">브라우저 안에서만 처리돼요 · 영상은 서버로 전송되지 않아요</p>
       </div>
       <div class="pill-group" role="tablist" aria-label="기기 모드">
-        <button id="modeDesktop" class="active" type="button">PC 웹캠 모드</button>
-        <button id="modeMobile" type="button">모바일(폰) 모드</button>
+        <button id="modeDesktop" type="button">PC 웹캠 모드</button>
+        <button id="modeMobile" class="active" type="button">모바일(폰) 모드</button>
       </div>
     </div>
 
@@ -370,7 +370,7 @@
           </div>
           <div class="stage-badge">
             <div class="status-chip" id="statusChip"><span class="dot"></span><span id="statusText">대기 중</span></div>
-            <div class="status-chip" id="deviceChip">PC 웹캠</div>
+            <div class="status-chip" id="deviceChip">모바일(폰)</div>
           </div>
         </div>
 
@@ -407,6 +407,7 @@
         <div class="btn-row">
           <button id="startBtn" class="btn btn-primary" type="button">테스트 시작</button>
           <button id="pauseBtn" class="btn btn-amber" type="button" disabled>잠깐 쉬기</button>
+          <button id="calibrateBtn" class="btn btn-ghost" type="button" disabled>이 방향이 공부</button>
           <button id="stopBtn" class="btn btn-ghost" type="button" disabled>종료</button>
         </div>
       </div>
@@ -473,6 +474,7 @@
     const rewardDisplay = document.getElementById("rewardDisplay");
     const startBtn = document.getElementById("startBtn");
     const pauseBtn = document.getElementById("pauseBtn");
+    const calibrateBtn = document.getElementById("calibrateBtn");
     const stopBtn = document.getElementById("stopBtn");
     const snapBtn = document.getElementById("snapBtn");
     const mFace = document.getElementById("mFace");
@@ -483,7 +485,9 @@
     const snapRow = document.getElementById("snapRow");
     const customRow = document.getElementById("customRow");
 
-    let deviceMode = "desktop"; // desktop | mobile
+    let deviceMode = "mobile"; // 기본 모바일(옆 거치): 옆으로 돌림=공부, 폰 정면=제외
+    let calibratedYaw = null;
+    let lastYaw = 0; // desktop | mobile
     let timerMode = "50_10";
     let running = false;
     let manualPaused = false;
@@ -662,13 +666,41 @@
             mFace.textContent = "착석 확인";
             mFace.className = "val ok";
             const yaw = estimateYaw(lm);
-            if (Math.abs(yaw) > 0.28) {
-              mPose.textContent = "고개 옆으로 돌림";
-              mPose.className = "val warn";
-              issue = "고개 옆으로 돌림";
+            lastYaw = yaw;
+            if (deviceMode === "mobile") {
+              // 모바일(옆 거치): 정면(폰) 쳐다보면 딴짓 제외, 옆으로 돌림(책/노트)은 순공!
+              const lookingAtPhone = Math.abs(yaw) <= 0.22;
+              const matchesStudyPose = calibratedYaw !== null && Math.abs(yaw - calibratedYaw) <= 0.22;
+              if (matchesStudyPose && !lookingAtPhone) {
+                mPose.textContent = "저장된 공부 방향 ✅";
+                mPose.className = "val ok";
+              } else if (lookingAtPhone) {
+                mPose.textContent = "폰 정면 쳐다봄 ⚠️";
+                mPose.className = "val warn";
+                issue = "폰 정면 쳐다봄";
+              } else {
+                mPose.textContent = "옆 방향 (공부 중) ✅";
+                mPose.className = "val ok";
+              }
             } else {
-              mPose.textContent = "정면/책상 방향";
-              mPose.className = "val ok";
+              // PC 웹캠 모드: 정면=공부, 옆으로 많이 돌림=딴짓
+              if (calibratedYaw !== null) {
+                if (Math.abs(yaw - calibratedYaw) <= 0.26) {
+                  mPose.textContent = "저장된 공부 방향 ✅";
+                  mPose.className = "val ok";
+                } else {
+                  mPose.textContent = "공부 방향 벗어남";
+                  mPose.className = "val warn";
+                  issue = "공부 방향 벗어남";
+                }
+              } else if (Math.abs(yaw) > 0.28) {
+                mPose.textContent = "고개 옆으로 돌림";
+                mPose.className = "val warn";
+                issue = "고개 옆으로 돌림";
+              } else {
+                mPose.textContent = "정면/책상 방향";
+                mPose.className = "val ok";
+              }
             }
           } else {
             mFace.textContent = "자리 비움";
@@ -773,6 +805,7 @@
       autoPausedReason = null;
       startBtn.disabled = true;
       pauseBtn.disabled = false;
+      calibrateBtn.disabled = false;
       stopBtn.disabled = false;
       snapBtn.disabled = false;
       setChip("focus", "순공 중");
@@ -786,6 +819,12 @@
         }
       }, 1000);
       aiLoopHandle = requestAnimationFrame(detectLoop);
+    });
+
+    calibrateBtn.addEventListener("click", () => {
+      if (!running || !aiReady) return;
+      calibratedYaw = lastYaw;
+      addLog(`현재 고개 방향(yaw=${lastYaw.toFixed(2)})을 '공부 방향'으로 저장했어요!`);
     });
 
     pauseBtn.addEventListener("click", () => {
@@ -819,6 +858,7 @@
       pauseBtn.disabled = true;
       pauseBtn.textContent = "잠깐 쉬기";
       stopBtn.disabled = true;
+      calibrateBtn.disabled = true;
       snapBtn.disabled = true;
       setChip("", "종료됨");
       addLog(`테스트 종료 · 순공 ${fmt(activeSeconds)} / 이탈 ${distractCount}회`);
